@@ -24,7 +24,21 @@ hide_debug() {
   smt=$(stat -c %Y /data/system/users/0/settings_global.xml 2>/dev/null || echo 0)
   [ "$smt" -gt 0 ] && [ $(( $(date +%s) - smt )) -lt 900 ] && return 0
 
-  # adb first: zeroing it stops adbd, so do the other two before it.
+  all=$(settings list global </dev/null 2>/dev/null)
+  if [ -n "$all" ]; then
+    for k in adb_wifi_enabled development_settings_enabled adb_enabled; do
+      v=$(printf '%s\n' "$all" | sed -n "s/^$k=//p" | head -n 1)
+      case "$v" in
+        1|true)
+          settings put global "$k" 0 </dev/null 2>/dev/null
+          log "quiet: $k=$v -> 0"
+          ;;
+      esac
+    done
+    return 0
+  fi
+
+  # Fallback: settings list failed, query one by one.
   for k in adb_wifi_enabled development_settings_enabled adb_enabled; do
     cur=$(settings get global "$k" </dev/null 2>/dev/null)
     case "$cur" in

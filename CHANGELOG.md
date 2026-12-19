@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.3
+
+- `hide_debug` moved fully to the service stage (the settings provider is not
+  up yet during post-fs-data) and now reads all three flags with one
+  `settings list global` call.
+- `tick()` runs under `timeout 900` so a stuck UI/network step cannot freeze
+  the hourly guard loop.
+
 ## v1.0.2
 
 - Hides debugging from apps: `adb_enabled`, `adb_wifi_enabled` and

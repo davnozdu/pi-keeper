@@ -29,7 +29,8 @@ It does three things and then stays out of the way:
 4. **Hides debugging from apps.** Forces `adb_enabled`, `adb_wifi_enabled` and
    `development_settings_enabled` in `Settings.Global` to `0`: Google Wallet
    shows a warning ("USB debugging is on") and refuses tap-to-pay otherwise.
-   Done in `post-fs-data`, at boot and then every hourly pass.
+   Applied at boot and then every hourly pass (the values persist across
+   reboots once zeroed).
    Need adb for maintenance? Enable USB debugging by hand (there is a 15-minute
    settle window after any manual settings change), and/or run
    `touch /data/adb/pi-keeper/allow_adb` for a one-hour grace period.
@@ -69,11 +70,11 @@ about to expire or the verdict is already broken.
 
 ## How it works
 
-    post-fs-data.sh   zeroes the spoof switches + debug settings before zygote/GMS start
+    post-fs-data.sh   zeroes the spoof switches before zygote/GMS start
     service.sh        waits for boot, then tick() once an hour:
                         hide_debug   (adb_enabled / adb_wifi_enabled / development_settings_enabled -> 0)
                         guard_spoof  (re-zero if Integrity Box rewrote the file)
-                        tick         (keybox expiry, daily verdict check, rotation)
+                        tick         (keybox expiry, daily verdict check, rotation; 15-min timeout)
     action.sh         manual "force refresh" (Action button)
     scripts/*.sh      common helpers, spoof guard, debug-hiding, keybox logic, verdict check
     scripts/leafserial.awk   extracts the leaf certificate serial from DER

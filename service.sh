@@ -32,10 +32,15 @@ log "service started"
 
 # One pass per hour. Every step is a couple of greps on small files, and the
 # shell `sleep` does not hold a wakelock, so this sleeps with the phone and
-# costs nothing while the device is idle.
+# costs nothing while the device is idle.  tick() is wrapped in a timeout so
+# a stuck UI/network step can never freeze the guard loop for good.
 while true; do
   hide_debug
   guard_spoof
-  tick
+  if command -v timeout >/dev/null 2>&1; then
+    timeout 900 sh -c '. "$1/scripts/common.sh"; . "$1/scripts/guard.sh"; . "$1/scripts/keybox.sh"; . "$1/scripts/quiet.sh"; tick' pi-keeper-tick "$MODDIR" || log "tick: exited non-zero (timeout or error)"
+  else
+    tick
+  fi
   sleep 3600
 done
