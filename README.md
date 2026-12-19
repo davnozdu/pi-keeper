@@ -63,7 +63,7 @@ about to expire or the verdict is already broken.
 ## How it works
 
     post-fs-data.sh   zeroes the spoof switches before zygote/GMS start
-    service.sh        waits for boot, then tick() every 20 minutes:
+    service.sh        waits for boot, then tick() once an hour:
                         guard_spoof  (re-zero if Integrity Box rewrote the file)
                         tick         (keybox expiry, daily verdict check, rotation)
     action.sh         manual "force refresh" (Action button)
@@ -80,6 +80,19 @@ keybox installed by another module is still tracked for expiry.
 - `/data/adb/pi-keeper/*` — own state
 
 Nothing else is modified, and uninstalling removes the state directory.
+
+## Battery / how often it runs
+
+- The loop is one `sleep 3600` (an hour) and uses no wakelock, so it sleeps
+  along with the phone. Each pass is a few greps on small files — no network,
+  no process launched.
+- Network is touched at most every 6 hours (catalog/CRL refresh, and only when
+  a check or rotation actually needs it).
+- The Play Integrity verdict is checked at most once a day, and only while the
+  screen is on (so it never wakes the phone or fights the keyguard). That run
+  is the only visible cost: the checker app opens for ~15 seconds.
+- Keybox rotation happens only when the installed keybox is within 48 hours of
+  expiry and the catalog has a longer-lived one, or when the verdict is lost.
 
 ## License
 

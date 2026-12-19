@@ -270,6 +270,10 @@ EOF
       log "tick: checker app missing, verdict check skipped"
       return 0
     fi
+    if ! screen_awake; then
+      # Wait for the next cycle: nothing to do while the display is off.
+      return 0
+    fi
     res=$(sh "$MODDIR/scripts/verify.sh" </dev/null)
     rc=$?
     case "$rc" in

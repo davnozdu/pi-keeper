@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.1
+
+- Loop is hourly instead of every 20 minutes; the verdict check only runs while
+  the screen is awake, so nothing wakes the phone or touches the keyguard.
+- README: battery / cadence section.
+
 ## v1.0.0
 
 - Zeroes every `spoof*` switch in Integrity Box's `integrity.box.prop` so the

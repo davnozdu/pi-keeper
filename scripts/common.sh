@@ -38,3 +38,9 @@ app_installed() {
   # </dev/null: cmd/pm reads stdin, which breaks when called inside a while-read loop.
   pm list packages </dev/null 2>/dev/null | grep -qx "package:$CHECKER_PKG"
 }
+
+# Is the screen actually on? Used to avoid launching the checker while the
+# phone is in a pocket / locked (no point, and it would fight the keyguard).
+screen_awake() {
+  dumpsys power </dev/null 2>/dev/null | grep -q 'mWakefulness=Awake'
+}

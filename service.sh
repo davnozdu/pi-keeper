@@ -29,8 +29,11 @@ sleep 60
 
 log "service started"
 
+# One pass per hour. Every step is a couple of greps on small files, and the
+# shell `sleep` does not hold a wakelock, so this sleeps with the phone and
+# costs nothing while the device is idle.
 while true; do
   guard_spoof
   tick
-  sleep 1200
+  sleep 3600
 done
