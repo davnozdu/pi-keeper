@@ -1,0 +1,14 @@
+# Changelog
+
+## v1.0.0
+
+- Zeroes every `spoof*` switch in Integrity Box's `integrity.box.prop` so the
+  build fingerprint matches the hardware key attestation again (this is what
+  restores `MEETS_DEVICE_INTEGRITY` + `MEETS_STRONG_INTEGRITY`).
+- Rotates the Tricky Store RKP keybox from the Specter catalog: filters
+  revoked/soft-banned entries, checks the leaf serial against Google's
+  attestation revocation list, installs, clears `key_db`, restarts Tricky
+  Store, and rolls back if the verdict does not come back.
+- Runs Play Integrity API Checker through `uiautomator` to verify the verdict
+  after boot (daily) and after every keybox change.
+- Action button: force refresh (re-guard props + fetch the freshest keybox now).

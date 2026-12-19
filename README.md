@@ -1,0 +1,94 @@
+# PI Keeper
+
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-%D0%BE%D1%82%20%245-EA4AAA?labelColor=24292f&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/davnozdu) [![PayPal](https://img.shields.io/badge/PayPal-%D0%BF%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%B0%D1%82%D1%8C%20%D0%BF%D1%80%D0%BE%D0%B5%D0%BA%D1%82-00457C?labelColor=0070ba&logo=paypal&logoColor=white)](https://paypal.me/davnozdu) [![ЮMoney](https://davnozdu.github.io/support/badges/yoomoney.svg)](https://yoomoney.ru/to/41001241988579)
+
+A tiny KernelSU / Magisk / APatch module that keeps Play Integrity green on a
+rooted phone whose bootloader is unlocked.
+
+It does three things and then stays out of the way:
+
+1. **Turns off Pixel prop spoofing.** Play Integrity on Android 13+ binds the
+   verdict to the hardware key attestation. When the build fingerprint is
+   spoofed to another device (e.g. Integrity Box's Pixel 6a Canary print)
+   while Tricky Store attests the real device, Google rejects the mismatch and
+   only `MEETS_BASIC_INTEGRITY` comes back. Every `spoof*` switch in
+   `integrity.box.prop` is kept at `0`, including after the other module
+   rewrites or reinstalls the file.
+2. **Rotates the RKP keybox.** Reads the Specter catalog
+   (`rawbin.dpejoh.com/catalog`), skips entries that are revoked or
+   soft-banned, refuses keyboxes whose leaf serial is on Google's attestation
+   revocation list, installs the freshest one into
+   `/data/adb/tricky_store/keybox.xml`, clears Tricky Store's `key_db` and
+   restarts Tricky Store. It rotates 48h before the installed keybox expires
+   and immediately when a Play Integrity check fails.
+3. **Verifies the verdict.** Runs *Play Integrity API Checker*
+   (`gr.nikolasspyr.integritycheck`) through `uiautomator`, reads its JSON
+   response and checks for `MEETS_DEVICE_INTEGRITY`. If a fresh keybox does
+   not restore the verdict, the previous keybox is put back. Only runs while
+   the screen is unlocked, so it never fights the lockscreen.
+
+There is a manual **Action** button (KernelSU/Magisk module action): it redoes
+all of the above right now — useful if something broke and you don't want to
+wait for the next tick.
+
+State and the log live in `/data/adb/pi-keeper/`:
+
+    /data/adb/pi-keeper/pi-keeper.log      what happened and when
+    /data/adb/pi-keeper/installed.meta     current keybox serial/expiry/source
+    /data/adb/pi-keeper/tried.txt          serials that failed the verdict
+    /data/adb/pi-keeper/keybox.pre_rotate.xml   rollback copy
+    /data/adb/pi-keeper/integrity.box.prop.bak  original prop file backup
+
+## Requirements
+
+- KernelSU (or Magisk/APatch) with Zygisk enabled (the prop spoof switch it
+  guards belongs to Integrity Box's Zygisk hook).
+- **Tricky Store** module installed with `com.google.android.gms!` in
+  `target.txt` (generate-certificate mode is normal on OnePlus, where TEE
+  refuses keygen while the bootloader is unlocked).
+- Optional: Integrity Box (`integrity.box.prop` to guard) and *Play Integrity
+  API Checker* (for verdict verification). Missing pieces are skipped, not
+  fatal.
+
+Note: replacing a keybox makes Tricky Store drop its stored keys, which can
+sign Google apps out once. PI Keeper only does that when the keybox is really
+about to expire or the verdict is already broken.
+
+## Install
+
+1. Download `pi-keeper-v1.0.0.zip` from the [latest release](../../releases/latest).
+2. KernelSU / Magisk → Modules → Install from storage → pick the zip → reboot.
+3. Check `/data/adb/pi-keeper/pi-keeper.log` after a couple of minutes.
+
+## How it works
+
+    post-fs-data.sh   zeroes the spoof switches before zygote/GMS start
+    service.sh        waits for boot, then tick() every 20 minutes:
+                        guard_spoof  (re-zero if Integrity Box rewrote the file)
+                        tick         (keybox expiry, daily verdict check, rotation)
+    action.sh         manual "force refresh" (Action button)
+    scripts/*.sh      common helpers, spoof guard, keybox logic, verdict check
+    scripts/leafserial.awk   extracts the leaf certificate serial from DER
+
+The catalog lookup also fills `installed.meta` from the leaf serial, so a
+keybox installed by another module is still tracked for expiry.
+
+## Files it touches
+
+- `/data/adb/modules/integrity-box/integrity.box.prop` — only the `spoof*` lines
+- `/data/adb/tricky_store/keybox.xml`, `/data/adb/tricky_store/key_db/`
+- `/data/adb/pi-keeper/*` — own state
+
+Nothing else is modified, and uninstalling removes the state directory.
+
+## License
+
+MIT
+
+## Поддержать проект
+
+Проект делается в свободное время и бесплатно. Если он сэкономил вам время — можно отблагодарить:
+
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-%D0%BE%D1%82%20%245-EA4AAA?labelColor=24292f&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/davnozdu) [![PayPal](https://img.shields.io/badge/PayPal-%D0%BF%D0%BE%D0%B4%D0%B4%D0%B5%D1%80%D0%B6%D0%B0%D1%82%D1%8C%20%D0%BF%D1%80%D0%BE%D0%B5%D0%BA%D1%82-00457C?labelColor=0070ba&logo=paypal&logoColor=white)](https://paypal.me/davnozdu) [![ЮMoney](https://davnozdu.github.io/support/badges/yoomoney.svg)](https://yoomoney.ru/to/41001241988579)
+
+Спонсорство по желанию: код и релизы остаются открытыми для всех.
