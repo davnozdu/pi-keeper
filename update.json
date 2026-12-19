@@ -1,6 +1,6 @@
 {
-  "version": "v1.1.0",
-  "versionCode": 10010,
-  "zipUrl": "https://github.com/davnozdu/pi-keeper/releases/download/v1.1.0/pi-keeper-v1.1.0.zip",
+  "version": "v1.1.1",
+  "versionCode": 10011,
+  "zipUrl": "https://github.com/davnozdu/pi-keeper/releases/download/v1.1.1/pi-keeper-v1.1.1.zip",
   "changelog": "https://raw.githubusercontent.com/davnozdu/pi-keeper/main/CHANGELOG.md"
 }

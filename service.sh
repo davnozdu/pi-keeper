@@ -38,7 +38,12 @@ while true; do
   wallet_ensure
   guard_spoof
   if command -v timeout >/dev/null 2>&1; then
-    timeout 900 sh -c '. "$1/scripts/common.sh"; . "$1/scripts/guard.sh"; . "$1/scripts/keybox.sh"; . "$1/scripts/wallet.sh"; tick' pi-keeper-tick "$MODDIR" || log "tick: exited non-zero (timeout or error)"
+    timeout 900 sh -c '. "$1/scripts/common.sh"; . "$1/scripts/guard.sh"; . "$1/scripts/keybox.sh"; . "$1/scripts/wallet.sh"; tick' pi-keeper-tick "$MODDIR" || {
+      log "tick: exited non-zero (timeout or error)"
+      pkill -f 'pi-keeper/scripts/verify.sh' 2>/dev/null
+      am force-stop "$CHECKER_PKG" >/dev/null 2>&1
+      rm -rf "$STATE/pk.lock"
+    }
   else
     tick
   fi

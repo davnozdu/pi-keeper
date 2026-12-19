@@ -19,12 +19,20 @@ UI3=/data/local/tmp/pi_keeper_ui3.xml
 
 app_installed || exit 2
 
+# Is the checker still the resumed activity?  (the user may have switched apps)
+checker_on_top() {
+  dumpsys activity activities </dev/null 2>/dev/null \
+    | grep -m1 -E 'topResumedActivity|mResumedActivity|ResumedActivity' \
+    | grep -q "$CHECKER_PKG"
+}
+
 # Tap the centre of the first node whose attributes match $2 in dump file $1.
 tap_node() {
   b=$(tr '>' '\n' < "$1" 2>/dev/null | grep -E -m1 "$2" \
       | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
   [ -n "$b" ] || return 1
   set -- $b
+  checker_on_top || return 1
   input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )) >/dev/null 2>&1
   return 0
 }
@@ -61,7 +69,7 @@ sleep 2
 uiautomator dump "$UI3" >/dev/null 2>&1
 verdict=$(grep -o 'MEETS_[A-Z_]*' "$UI3" 2>/dev/null | sort -u | tr '\n' ' ' | sed 's/ *$//')
 
-input keyevent KEYCODE_BACK >/dev/null 2>&1
+checker_on_top && input keyevent KEYCODE_BACK >/dev/null 2>&1
 am force-stop "$CHECKER_PKG" >/dev/null 2>&1
 
 echo "$verdict"

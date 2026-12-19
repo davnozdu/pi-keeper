@@ -61,6 +61,9 @@ State and the log live in `/data/adb/pi-keeper/`:
   API Checker* (for verdict verification). Missing pieces are skipped, not
   fatal.
 
+Limitation: tap-to-pay itself runs in a background service; if Wallet checks ADB
+there while the app is not in the foreground, the per-app hide cannot help.
+
 Note: replacing a keybox makes Tricky Store drop its stored keys, which can
 sign Google apps out once. PI Keeper only does that when the keybox is really
 about to expire or the verdict is already broken.
@@ -99,8 +102,7 @@ Nothing else is modified, and uninstalling removes the state directory.
 ## Battery / how often it runs
 
 - The loop is one `sleep 3600` (an hour) and uses no wakelock, so it sleeps
-  along with the phone. Each pass is a few greps on small files — no network,
-  no process launched.
+  along with the phone. Each pass is a few greps on small files — no network.
 - Network is touched at most every 6 hours (catalog/CRL refresh, and only when
   a check or rotation actually needs it).
 - The Play Integrity verdict is checked at most once a day, and only while the

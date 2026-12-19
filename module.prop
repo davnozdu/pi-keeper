@@ -1,7 +1,7 @@
 id=pi-keeper
 name=PI Keeper
-version=v1.1.0
-versionCode=10010
+version=v1.1.1
+versionCode=10011
 author=davnozdu
 description=Keeps Play Integrity MEETS_DEVICE/STRONG green: zeroes the Pixel prop spoof that breaks the verdict on a real-device attestation, rotates an approved RKP keybox before it expires, and verifies the verdict after boot.
 updateJson=https://raw.githubusercontent.com/davnozdu/pi-keeper/main/update.json

@@ -49,7 +49,7 @@ keybox_serial() {
 # Catalog entries (revoked=false, softbanned=false, rkp=true) as
 # "source|version|expires_at|serial".
 catalog_entries() {
-  tr -d '\r\n' < "$1" 2>/dev/null | sed 's/},{/}\n{/g' | awk '
+  tr -d '\r\n' < "$1" 2>/dev/null | sed 's/"\([A-Za-z_]*\)" *: */"\1":/g; s/} *, *{/}\n{/g' | awk '
     function fld(s, key,   p, t) {
       p = index(s, "\"" key "\":\"")
       if (p == 0) return ""
@@ -245,8 +245,19 @@ rotate_keybox() {
   return 1
 }
 
-# Main periodic task.
+# Main periodic task (serialized with action.sh).
 tick() {
+  if ! pk_lock; then
+    log "tick: another PI Keeper job is running, skipped"
+    return 0
+  fi
+  _tick
+  _r=$?
+  pk_unlock
+  return $_r
+}
+
+_tick() {
   [ -d "$TS_DIR" ] || { return 0; }
   [ -s "$TS_KEYBOX" ] || { log "tick: no keybox at $TS_KEYBOX"; return 0; }
 

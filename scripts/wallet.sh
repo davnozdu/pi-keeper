@@ -132,7 +132,7 @@ wallet_top_state() {
   top=$(dumpsys activity activities </dev/null 2>/dev/null \
         | grep -m1 -E 'topResumedActivity|mResumedActivity|ResumedActivity')
   case "$top" in
-    *walletnfcrel*) echo on ;;
+    *"$WALLET_PKGS"*) echo on ;;
     *) echo off ;;
   esac
 }
@@ -147,6 +147,11 @@ wallet_watch_loop() {
   (
     while true; do
       sleep 30
+      # allow_adb / wallet.ctrl=0 created while Wallet is open: give the flags back now
+      if [ -f "$STATE/wallet.active" ] && { wallet_allow_adb || [ "$(cat "$STATE/wallet.ctrl" 2>/dev/null)" = 0 ]; }; then
+        wallet_spoof_off
+        echo off > "$STATE/wallet.cur"
+      fi
       want=$(wallet_top_state)
       cur=$(cat "$STATE/wallet.cur" 2>/dev/null)
       if [ "$want" != "$cur" ]; then
@@ -169,7 +174,7 @@ wallet_watch_loop() {
       case "$line" in
         *wm_set_resumed_activity*|*wm_resume_activity*)
           case "$line" in
-            *walletnfcrel*)
+            *"$WALLET_PKGS"*)
               [ "$(cat "$STATE/wallet.cur" 2>/dev/null)" = on ] || wallet_state_apply on
               ;;
             *wm_set_resumed_activity*|*wm_resume_activity*)
@@ -179,10 +184,10 @@ wallet_watch_loop() {
               ;;
           esac
           ;;
-        *wm_pause_activity*walletnfcrel*|*wm_stop_activity*walletnfcrel*|*wm_finish_activity*walletnfcrel*)
+        *wm_pause_activity*"$WALLET_PKGS"*|*wm_stop_activity*"$WALLET_PKGS"*|*wm_finish_activity*"$WALLET_PKGS"*)
           [ "$(cat "$STATE/wallet.cur" 2>/dev/null)" != off ] && wallet_schedule_off
           ;;
-        *am_proc_died*walletnfcrel*|*am_kill*walletnfcrel*)
+        *am_proc_died*"$WALLET_PKGS"*|*am_kill*"$WALLET_PKGS"*)
           [ "$(cat "$STATE/wallet.cur" 2>/dev/null)" != off ] && wallet_schedule_off
           ;;
       esac

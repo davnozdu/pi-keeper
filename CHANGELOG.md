@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.1.1
+
+Bug-fix release.
+
+- Wallet: saving/restoring the debug flags is serialized with a lock (a race could
+  leave USB debugging off for good); single watcher instance is atomic; the poller
+  dies with the watcher; `allow_adb` / `wallet.ctrl=0` take effect while Wallet is
+  open; uninstall restores the flags after boot instead of silently failing.
+- Keybox: a failed rotation without any candidate no longer wipes `key_db` or
+  restarts Tricky Store; `installed.meta` is restored on rollback; checker UI
+  errors no longer blacklist keyboxes; CRL / `tried.txt` use the decoded serial;
+  leaf serial taken from the first certificate only; install checks `cp`;
+  expiry parsed as UTC (fractional seconds tolerated); catalog parsing tolerates
+  whitespace; retries after a failed check are at least 6 h apart.
+- `action.sh` and the hourly tick are serialized by a lock.
+- Checker: no taps / BACK unless the checker is the foreground app; leftovers are
+  cleaned after a tick timeout.
+- Spoof guard: matches keys with digits/underscore, separate backup per file, no
+  pointless `killall`/`sleep` during post-fs-data.
+- Known limitation: Wallet's tap-to-pay runs in a background service; if it checks
+  ADB while the app is not in the foreground, the per-app hide cannot help.
+
 ## v1.1.0
 
 - Per-app debugging hide for Google Wallet: a detached watcher (`scripts/wallet.sh`,

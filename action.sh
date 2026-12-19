@@ -44,6 +44,12 @@ if [ ! -d "$TS_DIR" ]; then
   exit 0
 fi
 
+if ! pk_lock; then
+  say "another PI Keeper job is running - try again in a minute"
+  exit 0
+fi
+trap 'pk_unlock' EXIT
+
 say "current keybox serial: $(keybox_serial "$TS_KEYBOX")"
 say "fetching fresh keybox from catalog ..."
 

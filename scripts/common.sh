@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # PI Keeper - shared paths and helpers.
 
-MODDIR=/data/adb/modules/pi-keeper
+MODDIR=${MODDIR:-/data/adb/modules/pi-keeper}
 STATE=/data/adb/pi-keeper
 LOG=$STATE/pi-keeper.log
 
@@ -34,6 +34,31 @@ meta_get() {
 epoch_of_iso() {
   _iso=$(printf '%s' "$1" | sed 's/\.[0-9]*Z$/Z/')
   TZ=UTC date -u -D "%Y-%m-%dT%H:%M:%SZ" -d "$_iso" +%s 2>/dev/null
+}
+
+# Global lock so action.sh and the hourly tick never rotate keyboxes / drive
+# the checker UI at the same time.  Re-entrant within one process tree.
+pk_lock() {
+  [ "$PK_LOCKED" = 1 ] && return 0
+  d=$STATE/pk.lock
+  if ! mkdir "$d" 2>/dev/null; then
+    p=$(cat "$d/pid" 2>/dev/null)
+    age=$(( $(date +%s) - $(stat -c %Y "$d" 2>/dev/null || echo 0) ))
+    if [ -n "$p" ] && kill -0 "$p" 2>/dev/null && [ "$age" -lt 1800 ]; then
+      return 1
+    fi
+    rm -rf "$d"
+    mkdir "$d" 2>/dev/null || return 1
+  fi
+  echo $$ > "$d/pid"
+  PK_LOCKED=1
+  return 0
+}
+
+pk_unlock() {
+  [ "$PK_LOCKED" = 1 ] || return 0
+  rm -rf "$STATE/pk.lock"
+  PK_LOCKED=0
 }
 
 app_installed() {
