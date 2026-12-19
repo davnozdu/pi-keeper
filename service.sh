@@ -4,6 +4,7 @@ MODDIR=${0%/*}
 . "$MODDIR/scripts/common.sh"
 . "$MODDIR/scripts/guard.sh"
 . "$MODDIR/scripts/keybox.sh"
+. "$MODDIR/scripts/quiet.sh"
 
 # Single instance only.
 LOCK=$STATE/service.lock
@@ -33,6 +34,7 @@ log "service started"
 # shell `sleep` does not hold a wakelock, so this sleeps with the phone and
 # costs nothing while the device is idle.
 while true; do
+  hide_debug
   guard_spoof
   tick
   sleep 3600

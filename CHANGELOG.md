@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.2
+
+- Hides debugging from apps: `adb_enabled`, `adb_wifi_enabled` and
+  `development_settings_enabled` are forced to 0 (post-fs-data, boot, hourly),
+  because Google Wallet warns about USB debugging / refuses tap-to-pay.
+- `allow_adb` grace marker (one hour) and a 15-minute settle window after any
+  manual settings change, so adb still works for maintenance.
+
 ## v1.0.1
 
 - Loop is hourly instead of every 20 minutes; the verdict check only runs while

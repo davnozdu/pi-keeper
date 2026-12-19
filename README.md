@@ -26,6 +26,13 @@ It does three things and then stays out of the way:
    response and checks for `MEETS_DEVICE_INTEGRITY`. If a fresh keybox does
    not restore the verdict, the previous keybox is put back. Only runs while
    the screen is unlocked, so it never fights the lockscreen.
+4. **Hides debugging from apps.** Forces `adb_enabled`, `adb_wifi_enabled` and
+   `development_settings_enabled` in `Settings.Global` to `0`: Google Wallet
+   shows a warning ("USB debugging is on") and refuses tap-to-pay otherwise.
+   Done in `post-fs-data`, at boot and then every hourly pass.
+   Need adb for maintenance? Enable USB debugging by hand (there is a 15-minute
+   settle window after any manual settings change), and/or run
+   `touch /data/adb/pi-keeper/allow_adb` for a one-hour grace period.
 
 There is a manual **Action** button (KernelSU/Magisk module action): it redoes
 all of the above right now — useful if something broke and you don't want to
@@ -62,12 +69,13 @@ about to expire or the verdict is already broken.
 
 ## How it works
 
-    post-fs-data.sh   zeroes the spoof switches before zygote/GMS start
+    post-fs-data.sh   zeroes the spoof switches + debug settings before zygote/GMS start
     service.sh        waits for boot, then tick() once an hour:
+                        hide_debug   (adb_enabled / adb_wifi_enabled / development_settings_enabled -> 0)
                         guard_spoof  (re-zero if Integrity Box rewrote the file)
                         tick         (keybox expiry, daily verdict check, rotation)
     action.sh         manual "force refresh" (Action button)
-    scripts/*.sh      common helpers, spoof guard, keybox logic, verdict check
+    scripts/*.sh      common helpers, spoof guard, debug-hiding, keybox logic, verdict check
     scripts/leafserial.awk   extracts the leaf certificate serial from DER
 
 The catalog lookup also fills `installed.meta` from the leaf serial, so a
@@ -77,7 +85,8 @@ keybox installed by another module is still tracked for expiry.
 
 - `/data/adb/modules/integrity-box/integrity.box.prop` — only the `spoof*` lines
 - `/data/adb/tricky_store/keybox.xml`, `/data/adb/tricky_store/key_db/`
-- `/data/adb/pi-keeper/*` — own state
+- `Settings.Global`: `adb_enabled`, `adb_wifi_enabled`, `development_settings_enabled` (all forced to `0`)
+- `/data/adb/pi-keeper/*` — own state (including `allow_adb` grace marker)
 
 Nothing else is modified, and uninstalling removes the state directory.
 

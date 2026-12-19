@@ -12,6 +12,7 @@
 MODDIR=${0%/*}
 . "$MODDIR/scripts/common.sh"
 . "$MODDIR/scripts/guard.sh"
+. "$MODDIR/scripts/quiet.sh"
 . "$MODDIR/scripts/keybox.sh"
 
 say() {
@@ -30,6 +31,11 @@ if [ -f "$IB_PROP" ]; then
 else
   say "Integrity Box prop file not found - nothing to guard"
 fi
+echo
+
+# 1b. Debugging hints
+hide_debug
+say "debug flags: adb=$(settings get global adb_enabled </dev/null 2>/dev/null) wifi=$(settings get global adb_wifi_enabled </dev/null 2>/dev/null) developer=$(settings get global development_settings_enabled </dev/null 2>/dev/null)"
 echo
 
 # 2. Keybox refresh
