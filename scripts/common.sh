@@ -30,8 +30,10 @@ meta_get() {
 }
 
 # ISO-8601 UTC timestamp -> epoch seconds.
+# Fractional seconds ("...:00.000Z") are dropped; the time is parsed as UTC.
 epoch_of_iso() {
-  date -D "%Y-%m-%dT%H:%M:%SZ" -d "$1" +%s 2>/dev/null
+  _iso=$(printf '%s' "$1" | sed 's/\.[0-9]*Z$/Z/')
+  TZ=UTC date -u -D "%Y-%m-%dT%H:%M:%SZ" -d "$_iso" +%s 2>/dev/null
 }
 
 app_installed() {

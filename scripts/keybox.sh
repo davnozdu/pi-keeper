@@ -37,10 +37,9 @@ download() {
 
 # Serial of the leaf (first) certificate in a keybox file.
 keybox_serial() {
-  sed -n '/<Certificate format="pem">/,/<\/Certificate>/p' "$1" 2>/dev/null \
-    | sed 's/<[^>]*>//g' \
+  sed -n '/<Certificate format="pem">/,/<\/Certificate>/{p;/<\/Certificate>/q;}' "$1" 2>/dev/null \
+    | sed 's/<[^>]*>//g; s/-----[A-Z ]*-----//g' \
     | tr -d '[:space:]' \
-    | sed 's/-----BEGINCERTIFICATE-----//; s/-----ENDCERTIFICATE-----//' \
     | base64 -d 2>/dev/null \
     | od -An -v -tx1 2>/dev/null \
     | tr -d ' \n' \
@@ -96,6 +95,7 @@ crl_refresh() {
 }
 
 crl_has_serial() {
+  [ -n "$1" ] || return 1
   [ -s "$STATE/crl.json" ] || return 1
   grep -qi "\"$1\"" "$STATE/crl.json" 2>/dev/null
 }
@@ -113,7 +113,11 @@ ts_restart() {
 
 install_keybox() {
   # $1 file, $2 serial, $3 expires, $4 source, $5 version
-  cp -f "$1" "$TS_KEYBOX" && chmod 600 "$TS_KEYBOX"
+  if ! { cp -f "$1" "$TS_KEYBOX.new" && chmod 600 "$TS_KEYBOX.new" && mv -f "$TS_KEYBOX.new" "$TS_KEYBOX"; }; then
+    rm -f "$TS_KEYBOX.new" 2>/dev/null
+    log "keybox install failed: cannot write $TS_KEYBOX"
+    return 1
+  fi
   rm -rf "$TS_DIR/key_db" 2>/dev/null
   mkdir -p "$TS_DIR/key_db" 2>/dev/null && chmod 700 "$TS_DIR/key_db"
   ts_restart
@@ -125,6 +129,19 @@ install_keybox() {
 record_tried() {
   echo "$1" >> "$STATE/tried.txt"
   tail -n 200 "$STATE/tried.txt" > "$STATE/tried.tmp" 2>/dev/null && mv -f "$STATE/tried.tmp" "$STATE/tried.txt"
+}
+
+# Put the saved keybox and its metadata back.
+rollback_keybox() {
+  cp -f "$STATE/keybox.pre_rotate.xml" "$TS_KEYBOX" && chmod 600 "$TS_KEYBOX"
+  if [ -f "$STATE/installed.meta.pre_rotate" ]; then
+    cp -f "$STATE/installed.meta.pre_rotate" "$STATE/installed.meta"
+  else
+    rm -f "$STATE/installed.meta"
+  fi
+  rm -rf "$TS_DIR/key_db" 2>/dev/null
+  mkdir -p "$TS_DIR/key_db" 2>/dev/null && chmod 700 "$TS_DIR/key_db"
+  ts_restart
 }
 
 # Try fresh keyboxes until the verdict has DEVICE integrity again.
@@ -147,7 +164,10 @@ rotate_keybox() {
   sort -t'|' -k1,1nr "$STATE/cands.txt" > "$STATE/cands.sorted.txt" 2>/dev/null
 
   # Keep the current keybox for rollback.
+  rm -f "$STATE/keybox.pre_rotate.xml" "$STATE/installed.meta.pre_rotate"
   if [ -s "$TS_KEYBOX" ]; then cp -f "$TS_KEYBOX" "$STATE/keybox.pre_rotate.xml" 2>/dev/null; fi
+  if [ -f "$STATE/installed.meta" ]; then cp -f "$STATE/installed.meta" "$STATE/installed.meta.pre_rotate" 2>/dev/null; fi
+  touched=0
 
   cur_ser=$(keybox_serial "$TS_KEYBOX")
   date +%s > "$STATE/last_rotate"
@@ -175,7 +195,19 @@ rotate_keybox() {
       log "rotate: serial mismatch $src/$ver got=$got want=$ser, skip"
       continue
     fi
-    install_keybox "$WORK/keybox.xml" "${got:-$ser}" "$exp" "$src" "$ver"
+    real=${got:-$ser}
+    if crl_has_serial "$real"; then
+      log "rotate: $src/$ver decoded serial=$real is revoked in CRL, skip"
+      record_tried "$real"
+      continue
+    fi
+    if grep -qxF "$real" "$STATE/tried.txt" 2>/dev/null; then
+      continue
+    fi
+    touched=1
+    if ! install_keybox "$WORK/keybox.xml" "$real" "$exp" "$src" "$ver"; then
+      continue
+    fi
     sleep 6
 
     if ! app_installed; then
@@ -193,15 +225,19 @@ rotate_keybox() {
       log "rotate: OK with $src/$ver: $res"
       return 0
     fi
+    if [ "$rc" != 3 ]; then
+      # The checker itself failed (UI problem): says nothing about the keybox.
+      log "rotate: $src/$ver verification inconclusive rc=$rc ($res), not blaming the keybox"
+      break
+    fi
     log "rotate: $src/$ver rejected by verdict ($res)"
-    record_tried "${got:-$ser}"
+    record_tried "$real"
   done < "$STATE/cands.sorted.txt"
 
-  if [ -s "$STATE/keybox.pre_rotate.xml" ]; then
-    cp -f "$STATE/keybox.pre_rotate.xml" "$TS_KEYBOX" && chmod 600 "$TS_KEYBOX"
-    rm -rf "$TS_DIR/key_db" 2>/dev/null
-    mkdir -p "$TS_DIR/key_db" 2>/dev/null && chmod 700 "$TS_DIR/key_db"
-    ts_restart
+  if [ "$touched" != 1 ]; then
+    log "rotate: no usable candidate, keybox left untouched"
+  elif [ -s "$STATE/keybox.pre_rotate.xml" ]; then
+    rollback_keybox
     log "rotate: no candidate worked, previous keybox restored"
   else
     log "rotate: no candidate worked, nothing to restore"
@@ -263,9 +299,11 @@ EOF
     fi
   fi
 
-  # Daily verdict check.
+  # Daily verdict check (after a failed attempt, retry at most every 6 h so a
+  # hopeless situation does not wipe key_db and open the checker every hour).
   last=$(cat "$STATE/last_verify" 2>/dev/null || echo 0)
-  if [ $(( now - last )) -gt 86400 ]; then
+  last_fail=$(cat "$STATE/last_fail" 2>/dev/null || echo 0)
+  if [ $(( now - last )) -gt 86400 ] && [ $(( now - last_fail )) -gt 21600 ]; then
     if ! app_installed; then
       log "tick: checker app missing, verdict check skipped"
       return 0
@@ -277,10 +315,11 @@ EOF
     res=$(sh "$MODDIR/scripts/verify.sh" </dev/null)
     rc=$?
     case "$rc" in
-      0) date +%s > "$STATE/last_verify"; log "tick: verdict OK ($res)" ;;
+      0) date +%s > "$STATE/last_verify"; rm -f "$STATE/last_fail"; log "tick: verdict OK ($res)" ;;
       2) log "tick: verdict check skipped (screen locked)" ;;
-      3) log "tick: verdict lost ($res), rotating keybox"; rotate_keybox ;;
-      *) log "tick: verdict check error rc=$rc ($res)" ;;
+      3) log "tick: verdict lost ($res), rotating keybox"
+         rotate_keybox || date +%s > "$STATE/last_fail" ;;
+      *) log "tick: verdict check error rc=$rc ($res)"; date +%s > "$STATE/last_fail" ;;
     esac
   fi
   return 0
