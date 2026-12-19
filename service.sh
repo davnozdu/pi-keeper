@@ -29,7 +29,6 @@ done
 sleep 60
 
 log "service started"
-wallet_ensure
 
 # One pass per hour. Every step is a couple of greps on small files, and the
 # shell `sleep` does not hold a wakelock, so this sleeps with the phone and

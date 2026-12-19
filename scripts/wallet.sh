@@ -42,16 +42,55 @@ wallet_ensure() {
   return 0
 }
 
-# Save current values and set the debug flags to 0.
+# Serialize wallet_spoof_on/off: the logcat handler, the 30 s poller and the
+# debounced "off" subshell all run concurrently.  mkdir is atomic.
+wallet_lock() {
+  i=0
+  while ! mkdir "$STATE/wallet.lock" 2>/dev/null; do
+    i=$((i + 1))
+    if [ "$i" -gt 30 ]; then
+      # stale lock (a holder died): take it over
+      rm -rf "$STATE/wallet.lock"
+      mkdir "$STATE/wallet.lock" 2>/dev/null
+      return 0
+    fi
+    sleep 1
+  done
+  return 0
+}
+
+wallet_unlock() {
+  rm -rf "$STATE/wallet.lock" 2>/dev/null
+}
+
 wallet_spoof_on() {
+  wallet_lock
+  _wallet_spoof_on
+  wallet_unlock
+  return 0
+}
+
+wallet_spoof_off() {
+  wallet_lock
+  _wallet_spoof_off
+  wallet_unlock
+  return 0
+}
+
+# Save current values and set the debug flags to 0.
+_wallet_spoof_on() {
   wallet_allow_adb && return 0
   [ -f "$STATE/wallet.active" ] && return 0
-  : > "$STATE/wallet.orig"
+  : > "$STATE/wallet.orig.tmp"
   for k in $WALLET_KEYS; do
     v=$(settings get global "$k" </dev/null 2>/dev/null)
-    case "$v" in 1|true) echo "$k=$v" >> "$STATE/wallet.orig" ;; esac
+    case "$v" in 1|true) echo "$k=$v" >> "$STATE/wallet.orig.tmp" ;; esac
   done
-  [ -s "$STATE/wallet.orig" ] || return 0
+  if [ ! -s "$STATE/wallet.orig.tmp" ]; then
+    rm -f "$STATE/wallet.orig.tmp"
+    return 0
+  fi
+  mv -f "$STATE/wallet.orig.tmp" "$STATE/wallet.orig"
   date +%s > "$STATE/wallet.active"
   for k in $WALLET_KEYS; do
     settings put global "$k" 0 </dev/null 2>/dev/null
@@ -61,7 +100,7 @@ wallet_spoof_on() {
 }
 
 # Put the saved values back.
-wallet_spoof_off() {
+_wallet_spoof_off() {
   [ -f "$STATE/wallet.active" ] || return 0
   if [ -s "$STATE/wallet.orig" ]; then
     while IFS='=' read -r k v; do
@@ -104,7 +143,7 @@ wallet_watch_loop() {
   wallet_spoof_off
   echo off > "$STATE/wallet.cur"
 
-  # Safety net: poll the top activity every 20 s.
+  # Safety net: poll the top activity every 30 s.
   (
     while true; do
       sleep 30
@@ -115,6 +154,7 @@ wallet_watch_loop() {
       fi
     done
   ) &
+  POLL_PID=$!
 
   # Primary trigger: activity events, instant.
   #
