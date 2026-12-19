@@ -4,7 +4,7 @@ MODDIR=${0%/*}
 . "$MODDIR/scripts/common.sh"
 . "$MODDIR/scripts/guard.sh"
 . "$MODDIR/scripts/keybox.sh"
-. "$MODDIR/scripts/quiet.sh"
+. "$MODDIR/scripts/wallet.sh"
 
 # Single instance only.
 LOCK=$STATE/service.lock
@@ -29,16 +29,17 @@ done
 sleep 60
 
 log "service started"
+wallet_ensure
 
 # One pass per hour. Every step is a couple of greps on small files, and the
 # shell `sleep` does not hold a wakelock, so this sleeps with the phone and
 # costs nothing while the device is idle.  tick() is wrapped in a timeout so
 # a stuck UI/network step can never freeze the guard loop for good.
 while true; do
-  hide_debug
+  wallet_ensure
   guard_spoof
   if command -v timeout >/dev/null 2>&1; then
-    timeout 900 sh -c '. "$1/scripts/common.sh"; . "$1/scripts/guard.sh"; . "$1/scripts/keybox.sh"; . "$1/scripts/quiet.sh"; tick' pi-keeper-tick "$MODDIR" || log "tick: exited non-zero (timeout or error)"
+    timeout 900 sh -c '. "$1/scripts/common.sh"; . "$1/scripts/guard.sh"; . "$1/scripts/keybox.sh"; . "$1/scripts/wallet.sh"; tick' pi-keeper-tick "$MODDIR" || log "tick: exited non-zero (timeout or error)"
   else
     tick
   fi

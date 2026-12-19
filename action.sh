@@ -12,7 +12,7 @@
 MODDIR=${0%/*}
 . "$MODDIR/scripts/common.sh"
 . "$MODDIR/scripts/guard.sh"
-. "$MODDIR/scripts/quiet.sh"
+. "$MODDIR/scripts/wallet.sh"
 . "$MODDIR/scripts/keybox.sh"
 
 say() {
@@ -33,9 +33,9 @@ else
 fi
 echo
 
-# 1b. Debugging hints
-hide_debug
-say "debug flags: adb=$(settings get global adb_enabled </dev/null 2>/dev/null) wifi=$(settings get global adb_wifi_enabled </dev/null 2>/dev/null) developer=$(settings get global development_settings_enabled </dev/null 2>/dev/null)"
+# 1b. Wallet foreground guard
+wallet_ensure
+say "wallet guard: active=$(wallet_pid_alive && echo yes || echo no) state=$(cat "$STATE/wallet.cur" 2>/dev/null) flags: adb=$(settings get global adb_enabled </dev/null 2>/dev/null) wifi=$(settings get global adb_wifi_enabled </dev/null 2>/dev/null) developer=$(settings get global development_settings_enabled </dev/null 2>/dev/null)"
 echo
 
 # 2. Keybox refresh

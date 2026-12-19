@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.1.0
+
+- Per-app debugging hide for Google Wallet: a detached watcher (`scripts/wallet.sh`,
+  `scripts/walletwatch.sh`) reacts to activity events in the `events` logcat
+  buffer (and polls the top activity every 20 s as a safety net). When Wallet
+  comes to the foreground it saves the real values and sets `adb_wifi_enabled`,
+  `development_settings_enabled`, `adb_enabled` to 0; 5 s after Wallet leaves
+  they are restored. Developer options and USB debugging stay on for
+  everything else.
+- Global `hide_debug` (and `scripts/quiet.sh`) removed: the flags are no longer
+  forced to 0 system-wide.
+- `wallet.ctrl` containing `0` disables the watcher; `allow_adb` (one hour)
+  suspends it; the watcher is restarted by the hourly loop if it ever dies.
+
 ## v1.0.3
 
 - `hide_debug` moved fully to the service stage (the settings provider is not
